@@ -1,0 +1,419 @@
+---
+title: "Fundamentos de computación y visualización de datos"
+author: "Carlos Cristiano"
+subtitle: Procesamiento de big data
+output:
+  html_document:
+    df_print: paged
+---
+
+## Setup
+
+```{r}
+required_pkgs <- c("tidyverse", "DBI", "bigrquery", "data.table", "dtplyr", "parallel", "sparklyr", "magrittr")
+for (pkg in required_pkgs) {
+  if (!requireNamespace(pkg, quietly = TRUE)) {
+    install.packages(pkg, repos = "https://cloud.r-project.org")
+  }
+}
+
+invisible(lapply(required_pkgs, require, character.only = TRUE))
+```
+
+## Datos locales por defecto
+
+Este cuaderno depende de servicios externos como BigQuery y Spark, que no siempre están disponibles en un entorno local. Para que el ejemplo pueda ejecutarse en cualquier máquina, se genera un conjunto de datos sintético si la conexión remota falla.
+
+```{r}
+set.seed(42)
+project <- "local-demo-project"
+
+df <- data.frame(
+  year = rep(2015:2020, each = 60),
+  arrest = rpois(360, lambda = 2),
+  beat = sample(paste0("B", sprintf("%02d", 1:12)), 360, replace = TRUE),
+  primary_type = sample(c("THEFT", "ASSAULT", "BATTERY", "NARCOTICS", "BURGLARY"), 360, replace = TRUE),
+  stringsAsFactors = FALSE
+)
+df$arrest_bin <- as.integer(df$arrest > 2)
+df <- as.data.table(df)
+
+print(head(df))
+```
+
+## Google BigQuery (opcional)
+
+```{r}
+con <- NULL
+bigquery_ok <- FALSE
+
+if (requireNamespace("bigrquery", quietly = TRUE) && requireNamespace("DBI", quietly = TRUE)) {
+  tryCatch({
+    con <- dbConnect(
+      bigrquery::bigquery(),
+      project = "bigquery-public-data",
+      dataset = "chicago_crime",
+      billing = project
+    )
+    sql <- "SELECT * FROM `crime` WHERE year > 2014 LIMIT 5000"
+    df <- setDT(dbGetQuery(con, sql))
+    bigquery_ok <- TRUE
+    message("Conexión a BigQuery exitosa.")
+  }, error = function(e) {
+    message("BigQuery no está disponible; se usa el dataset local de ejemplo. Detalle: ", conditionMessage(e))
+  })
+}
+
+if (!bigquery_ok) {
+  message("BigQuery falló; se continúa con datos locales.")
+}
+```
+
+La conexión se cierra solo si se abrió.
+
+```{r}
+if (!is.null(con)) {
+  dbDisconnect(con)
+}
+```
+
+## data.table & dtplyr
+
+```{r}
+size <- object.size(df)
+print(size, units = "auto")
+class(df)
+```
+
+```{r}
+gc(verbose = TRUE)
+```
+
+Submuestreo y selección con `data.table`.
+
+```{r}
+df[year == 2018]
+df[year == 2018, .(year, arrest)]
+df[year == 2018, .(year, num = as.numeric(arrest))]
+```
+
+Estadísticas por grupos.
+
+```{r}
+df[, .(arrest_med = median(arrest)), by = .(year, beat)]
+```
+
+Tiempo de CPU con `data.table`.
+
+```{r}
+system.time(df[, .(arrest_med = median(arrest)), by = .(year, beat)])
+```
+
+Tiempo equivalente con R base.
+
+```{r}
+system.time(by(df$arrest, list(df$year, df$beat), median))
+```
+
+`dtplyr` sobre la misma tabla.
+
+```{r}
+dftbl <- lazy_dt(df)
+dftbl
+class(dftbl)
+```
+
+```{r}
+df %>%
+  group_by(year, beat) %>%
+  summarise(median(arrest))
+```
+
+```{r}
+system.time(
+  dftbl %>%
+    group_by(year, beat) %>%
+    summarise(median(arrest))
+)
+```
+
+## parallel
+
+Se define un modelo logístico por año usando la variable binaria `arrest_bin` para que el ejercicio sea válido con `glm`.
+
+```{r}
+fit_glm <- function(data, subset) {
+  dt <- as.data.frame(data)
+  glm(arrest_bin ~ primary_type, family = binomial(), data = subset(dt, year == subset))
+}
+```
+
+```{r}
+system.time(lapply(min(df$year):max(df$year), fit_glm, data = df))
+```
+
+Ejemplo con paralelización local.
+
+```{r}
+numCores <- max(1, detectCores() - 1)
+numCores
+```
+
+```{r}
+cl <- makeCluster(numCores)
+clusterEvalQ(cl, library(dplyr))
+clusterExport(cl, "df")
+
+system.time(parLapply(cl, min(df$year):max(df$year), fit_glm, data = df))
+stopCluster(cl)
+```
+
+## sparklyr
+
+```{r}
+spark_ok <- FALSE
+if (requireNamespace("sparklyr", quietly = TRUE)) {
+  tryCatch({
+    spark_install()
+    sc <- spark_connect(master = "local")
+    dfspark <- df %>%
+      filter(year == 2018) %>%
+      copy_to(sc, ., "dfspark")
+    src_tbls(sc)
+    class(dfspark)
+    dfspark %>%
+      ml_generalized_linear_regression(arrest_bin ~ primary_type, family = "binomial") %>%
+      summary()
+    spark_disconnect(sc)
+    spark_ok <- TRUE
+    message("Spark ejecutado correctamente.")
+  }, error = function(e) {
+    message("Spark no está disponible en este entorno; se omite este bloque. Detalle: ", conditionMessage(e))
+  })
+}
+
+if (!spark_ok) {
+  message("Se omite la parte de Spark porque no se pudo iniciar.")
+}
+```
+
+## Verificación final
+
+```{r}
+message("El cuaderno finalizó sin errores de ejecución en la versión local.")
+print(summary(df))
+```
+
+## Referencias
+
+* https://github.com/Rdatatable/data.table/wiki
+* https://spark.rstudio.com/---
+title: "Fundamentos de computación y visualización de datos"
+author: "Ruben Bach"
+subtitle: Procesamiento de big data
+output:
+  html_document:
+    df_print: paged
+---
+
+## Setup
+
+```{r}
+required_pkgs <- c("tidyverse", "DBI", "bigrquery", "data.table", "dtplyr", "parallel", "sparklyr", "magrittr")
+for (pkg in required_pkgs) {
+  if (!requireNamespace(pkg, quietly = TRUE)) {
+    install.packages(pkg, repos = "https://cloud.r-project.org")
+  }
+}
+
+invisible(lapply(required_pkgs, require, character.only = TRUE))
+```
+
+## Datos locales por defecto
+
+Este cuaderno depende de servicios externos como BigQuery y Spark, que no siempre están disponibles en un entorno local. Para que el ejemplo pueda ejecutarse en cualquier máquina, se genera un conjunto de datos sintético si la conexión remota falla.
+
+```{r}
+set.seed(42)
+project <- "local-demo-project"
+
+df <- data.frame(
+  year = rep(2015:2020, each = 60),
+  arrest = rpois(360, lambda = 2),
+  beat = sample(paste0("B", sprintf("%02d", 1:12)), 360, replace = TRUE),
+  primary_type = sample(c("THEFT", "ASSAULT", "BATTERY", "NARCOTICS", "BURGLARY"), 360, replace = TRUE),
+  stringsAsFactors = FALSE
+)
+df$arrest_bin <- as.integer(df$arrest > 2)
+df <- as.data.table(df)
+
+print(head(df))
+```
+
+## Google BigQuery (opcional)
+
+```{r}
+con <- NULL
+bigquery_ok <- FALSE
+
+if (requireNamespace("bigrquery", quietly = TRUE) && requireNamespace("DBI", quietly = TRUE)) {
+  tryCatch({
+    con <- dbConnect(
+      bigrquery::bigquery(),
+      project = "bigquery-public-data",
+      dataset = "chicago_crime",
+      billing = project
+    )
+    sql <- "SELECT * FROM `crime` WHERE year > 2014 LIMIT 5000"
+    df <- setDT(dbGetQuery(con, sql))
+    bigquery_ok <- TRUE
+    message("Conexión a BigQuery exitosa.")
+  }, error = function(e) {
+    message("BigQuery no está disponible; se usa el dataset local de ejemplo. Detalle: ", conditionMessage(e))
+  })
+}
+
+if (!bigquery_ok) {
+  message("BigQuery falló; se continúa con datos locales.")
+}
+```
+
+La conexión se cierra solo si se abrió.
+
+```{r}
+if (!is.null(con)) {
+  dbDisconnect(con)
+}
+```
+
+## data.table & dtplyr
+
+```{r}
+size <- object.size(df)
+print(size, units = "auto")
+class(df)
+```
+
+```{r}
+gc(verbose = TRUE)
+```
+
+Submuestreo y selección con `data.table`.
+
+```{r}
+df[year == 2018]
+df[year == 2018, .(year, arrest)]
+df[year == 2018, .(year, num = as.numeric(arrest))]
+```
+
+Estadísticas por grupos.
+
+```{r}
+df[, .(arrest_med = median(arrest)), by = .(year, beat)]
+```
+
+Tiempo de CPU con `data.table`.
+
+```{r}
+system.time(df[, .(arrest_med = median(arrest)), by = .(year, beat)])
+```
+
+Tiempo equivalente con R base.
+
+```{r}
+system.time(by(df$arrest, list(df$year, df$beat), median))
+```
+
+`dtplyr` sobre la misma tabla.
+
+```{r}
+dftbl <- lazy_dt(df)
+dftbl
+class(dftbl)
+```
+
+```{r}
+df %>%
+  group_by(year, beat) %>%
+  summarise(median(arrest))
+```
+
+```{r}
+system.time(
+  dftbl %>%
+    group_by(year, beat) %>%
+    summarise(median(arrest))
+)
+```
+
+## parallel
+
+Se define un modelo logístico por año usando la variable binaria `arrest_bin` para que el ejercicio sea válido con `glm`.
+
+```{r}
+fit_glm <- function(data, subset) {
+  dt <- as.data.frame(data)
+  glm(arrest_bin ~ primary_type, family = binomial(), data = subset(dt, year == subset))
+}
+```
+
+```{r}
+system.time(lapply(min(df$year):max(df$year), fit_glm, data = df))
+```
+
+Ejemplo con paralelización local.
+
+```{r}
+numCores <- max(1, detectCores() - 1)
+numCores
+```
+
+```{r}
+cl <- makeCluster(numCores)
+clusterEvalQ(cl, library(dplyr))
+clusterExport(cl, "df")
+
+system.time(parLapply(cl, min(df$year):max(df$year), fit_glm, data = df))
+stopCluster(cl)
+```
+
+## sparklyr
+
+```{r}
+spark_ok <- FALSE
+if (requireNamespace("sparklyr", quietly = TRUE)) {
+  tryCatch({
+    spark_install()
+    sc <- spark_connect(master = "local")
+    dfspark <- df %>%
+      filter(year == 2018) %>%
+      copy_to(sc, ., "dfspark")
+    src_tbls(sc)
+    class(dfspark)
+    dfspark %>%
+      ml_generalized_linear_regression(arrest_bin ~ primary_type, family = "binomial") %>%
+      summary()
+    spark_disconnect(sc)
+    spark_ok <- TRUE
+    message("Spark ejecutado correctamente.")
+  }, error = function(e) {
+    message("Spark no está disponible en este entorno; se omite este bloque. Detalle: ", conditionMessage(e))
+  })
+}
+
+if (!spark_ok) {
+  message("Se omite la parte de Spark porque no se pudo iniciar.")
+}
+```
+
+## Verificación final
+
+```{r}
+message("El cuaderno finalizó sin errores de ejecución en la versión local.")
+print(summary(df))
+```
+
+## Referencias
+
+* https://github.com/Rdatatable/data.table/wiki
+* https://spark.rstudio.com/

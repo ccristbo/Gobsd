@@ -1,0 +1,678 @@
+---
+title: "Gráficos Interactivos"
+author: Carlos Cristiano <br> <font size="3"> . ()!</font>
+date: ""
+output: 
+  ioslides_presentation:
+    widescreen: true
+    transition: faster
+runtime: shiny
+---
+
+```{r load_packages, include=FALSE}
+library(tidyverse)
+library(plotly)
+library(DT)
+library(ggvis)
+library(shiny)
+library(gapminder)
+```
+
+## Introducción | ¿Por qué necesitamos gráficos interactivos?
+- Explorar datos
+- Mostrar heterogeneidad
+- Presentar resultados de investigación
+- Desarrollar aplicaciones que permitan interactuar con los datos sin necesidad de programar
+
+## Introducción | ¿Qué son los gráficos interactivos?
+
+https://www.gapminder.org/tools
+
+https://www.gapminder.org/answers/how-does-income-relate-to-life-expectancy/
+
+## Gráficos interactivos con R
+
+* Funcionan en páginas web interactivas (html), no en documentos estáticos
+* A menudo se basan en http://www.htmlwidgets.org/
+* Se pueden ver en:
+    + RStudio Viewer
+    + Navegador web
+* Se pueden guardar:
+    + como una página web independiente
+    + o alojarse en un servidor
+
+## Gráficos interactivos con R
+
+- plotly
+- shiny
+- ggvis
+- ...
+
+# plotly 
+
+## plotly 
+
+- Fácil de usar
+- Traduce gráficos de ggplot2 a una versión web interactiva
+- Construir gráficos interactivos desde cero con plot_ly()
+- El sitio web ofrece un estudio de gráficos para personalizar gráficos, pero requiere subir los datos
+
+## plotly - Ejemplo
+
+Usando ggplotly() como envoltorio para un gráfico ggplot
+
+```{r eval=F}
+library(plotly)
+
+graph <- ggplot(economics, aes(x = date, y = unemploy)) +
+	geom_point()
+
+ggplotly(graph)
+```
+
+## plotly - Ejemplo
+
+Usando ggplotly() como envoltorio para un gráfico ggplot
+
+```{r echo=F, message=FALSE, warning=FALSE}
+library(plotly)
+
+graph <- ggplot(economics, aes(x = date, y = unemploy)) +
+	geom_point()
+
+ggplotly(graph)
+```
+
+## plotly - Links
+
+Comenzar:
+https://plot.ly/r/getting-started/
+
+Librería Plotly:
+https://plot.ly/r/
+
+Librería Plotly ggplot2:
+https://plot.ly/ggplot2/
+
+Plotly cookbook:
+https://plotly-book.cpsievert.me/index.html
+
+## DataTables
+
+El paquete DT proporciona un enfoque similar para mostrar datos
+
+```{r eval=F}
+library(DT)
+
+datatable(economics, options = list(pageLength = 5))
+```
+
+## DataTables {.smaller}
+
+```{r echo=F, message=FALSE, warning=FALSE}
+library(DT)
+
+datatable(economics, options = list(pageLength = 5))
+```
+
+# shiny
+
+## shiny
+
+* Marco de trabajo para construir una aplicación web
+* Combina R, HTML, JavaScript y CSS
+* Permite construir aplicaciones web sin necesidad de conocer lenguajes de programación web
+* Puede incluir múltiples componentes interactivos en una página web
+    + Los componentes se pueden construir con ggplot2, ggvis, plotly, ...
+
+http://shiny.rstudio.com/tutorial/
+
+## shiny - Estructura de una aplicación shiny
+
+La interfaz de usuario controla el diseño y la apariencia de la aplicación
+
+```{r eval=FALSE}
+ui <- fluidPage()
+```
+
+La función server contiene las instrucciones necesarias para construir la aplicación
+
+```{r eval=FALSE}
+server <- function(input, output) {}
+```
+
+shinyApp() crea el objeto de la aplicación Shiny
+
+```{r eval=FALSE}
+shinyApp(ui = ui, server = server)
+```
+
+## shiny - Ejemplo
+
+ver shiny.R
+
+## shiny - Despliegue
+
+Cómo compartir aplicaciones Shiny:
+
+https://shiny.rstudio.com/tutorial/written-tutorial/lesson7/
+
+https://www.shinyapps.io/
+
+# ggvis
+
+## ggvis
+
+* Construir gráficos interactivos con una sintaxis similar a ggplot2
+    + layer, geom -> layer function
+    + stat -> compute function
+    + aes() -> props()
+    + ggplot() -> ggvis()
+    + "+" -> %>%
+
+Inconvenientes:
+<br>
+
+- No tiene tantas funciones como ggplot (todavía)
+- No puede producir mapas ni facetas
+
+## ggvis - Conceptos básicos
+
+```{r eval = F}
+data %>%
+ggvis(x = ~var_x, y = ~var_y, fill = ...) %>%
+layer_function() 
+```
+
+Ejemplo:
+```{r eval = F}
+economics %>%
+ggvis(x = ~date, y = ~unemploy) %>%
+layer_points()
+```
+
+## ggvis - Conceptos básicos
+
+```{r echo = F}
+economics %>%
+ggvis(x = ~date, y = ~unemploy) %>%
+layer_points()
+```
+
+## ggvis - Funciones para interactividad
+
+- **input_select()**
+- input_numeric()
+- input_text()
+- input_slider()
+- input_checkbox()
+- input_checkboxgroup()
+- input_radiobuttons()
+- add_tooltip()
+
+## input_select()
+
+```{r select, eval = F}
+economics %>%
+  ### <b>
+  ggvis(x = input_select(label = "Choose x variable:", 
+                        choices = names(economics), 
+                        map = as.name), 
+        y = input_select(label = "Choose y variable:", 
+                        choices = names(economics), 
+                        map = as.name,
+                        selected = "unemploy")) %>%
+  ### </b>
+  layer_points()
+```
+
+## input_select()
+
+```{r select_fig, echo = F}
+economics %>%
+  ### <b>
+  ggvis(x = input_select(label = "Choose x variable:", 
+                        choices = names(economics), 
+                        map = as.name), 
+        y = input_select(label = "Choose y variable:", 
+                        choices = names(economics), 
+                        map = as.name,
+                        selected = "unemploy")) %>%
+  ### </b>
+  layer_points()
+```
+
+## input_select()
+
+```{r select_add_right, eval = F}
+economics %>%
+  ### <b>
+  mutate(unemploy_corrected_by_pop = unemploy/pop) %>%
+  ### </b>
+  ggvis(x = input_select(label = "Choose x variable:", 
+                         choices = c(names(economics)),
+                         map = as.name), 
+        y = input_select(label = "Choose y variable:",
+  ### <b>
+                         choices = c(names(economics), "unemploy_corrected_by_pop"),
+  ### </b>
+                         map = as.name,
+                         selected = "unemploy")) %>%
+  layer_points()
+```
+
+## input_select()
+
+```{r select_add_right_fig, echo = F}
+economics %>%
+  ### <b>
+  mutate(unemploy_corrected_by_pop = unemploy/pop) %>%
+  ### </b>
+  ggvis(x = input_select(label = "Choose x variable:", 
+                        choices = c(names(economics)),
+                        map = as.name), 
+        y = input_select(label = "Choose y variable:",
+                        ### <b>
+                        choices = c(names(economics), "unemploy_corrected_by_pop"), 
+                        ### </b>
+                        map = as.name,
+                        selected = "unemploy")) %>%
+  layer_points()
+```
+
+## ggvis - Funciones para interactividad
+
+- input_select()
+- **input_numeric()**
+- input_text()
+- input_slider()
+- input_checkbox()
+- input_checkboxgroup()
+- input_radiobuttons()
+- add_tooltip()
+
+## input_numeric()
+
+```{r numeric, eval = F}
+economics %>%
+  ggvis(x = ~date, y = ~unemploy) %>%
+  ### <b>
+  layer_points(size := input_numeric(5 , label = "Point size"))
+  ### </b>
+```
+
+## input_numeric() 
+
+```{r numeric_fig, echo = F}
+economics %>%
+  ggvis(x = ~date, y = ~unemploy) %>%
+  ### <b>
+  layer_points(size := input_numeric(5 , label = "Point size"))
+  ### </b>
+```
+
+## ggvis - Funciones para interactividad
+
+- input_select()
+- input_numeric()
+- **input_text()**
+- input_slider()
+- input_checkbox()
+- input_checkboxgroup()
+- input_radiobuttons()
+- add_tooltip()
+
+## input_text()
+
+```{r text, eval = F}
+economics %>%
+  ggvis(x = ~date, y = ~unemploy) %>%
+  layer_points() %>%
+  ### <b>
+  layer_lines(stroke := input_text(
+    label = "choose a color", 
+    value = "red"))
+  ### </b>
+```
+
+## input_text()
+
+```{r text_fig, echo = F}
+economics %>%
+  ggvis(x = ~date, y = ~unemploy) %>%
+  layer_points() %>%
+  ### <b>
+  layer_lines(stroke := input_text(
+    label = "choose a color", 
+    value = "red"))
+  ### </b>
+```
+
+## ggvis - Funciones para interactividad
+
+- input_select()
+- input_numeric()
+- input_text()
+- **input_slider()**
+- input_checkbox()
+- input_checkboxgroup()
+- input_radiobuttons()
+- add_tooltip()
+
+## input_slider()
+
+```{r slider, eval = F}
+economics %>%
+  ggvis(x = ~date, 
+        y = ~unemploy,
+        ### <b>
+        opacity := input_slider(0, 1, label = "Opacity"),
+        size := input_slider(1, 200, value = 30, step = 10, 
+                             label = "Point Size")) %>%
+        ### </b>
+  layer_points()
+```
+
+## input_slider()
+
+```{r slider_fig, echo = F}
+economics %>%
+  ggvis(x = ~date, 
+        y = ~unemploy,
+        ### <b>
+        opacity := input_slider(0, 1, label = "Opacity"),
+        size := input_slider(1,200, value = 30, step = 10, 
+                             label = "Point Size")) %>%
+        ### </b>
+  layer_points()
+```
+
+## Añadiendo control deslizante para ajustar ejes {.smaller}
+
+```{r slider_axes, eval = F}
+### <b>
+x_axis <- input_slider(min = min(economics$date), max(economics$date), 
+                       value = c(min(economics$date), max(economics$date)))
+y_axis <- input_slider(min = min(economics$unemploy), max = max(economics$unemploy), 
+                       value = c(min(economics$unemploy), max(economics$unemploy)), step = 1000)
+### </b>
+
+economics %>%
+  ggvis(x = ~date, 
+        y = ~unemploy) %>%
+  ### <b>
+  scale_numeric("x", domain = x_axis, clamp = F) %>%
+  scale_numeric("y", domain = y_axis, clamp = T) %>%
+  ### </b>
+  layer_lines()
+```
+
+## Añadiendo control deslizante para ajustar ejes
+
+```{r slider_axes_fig, echo = F}
+### <b>
+x_axis <- input_slider(min = min(economics$date), max(economics$date), 
+                       value = c(min(economics$date), max(economics$date)))
+y_axis <- input_slider(min = min(economics$unemploy), max = max(economics$unemploy), 
+                       value = c(min(economics$unemploy), max(economics$unemploy)), step = 1000)
+### </b>
+
+economics %>%
+  ggvis(x = ~date, 
+        y = ~unemploy) %>%
+  ### <b>
+  scale_numeric("x", domain = x_axis, clamp = F) %>%
+  scale_numeric("y", domain = y_axis, clamp = T) %>%
+  ### </b>
+  layer_lines()
+```
+
+## ggvis - Funciones para interactividad
+
+- input_select()
+- input_numeric()
+- input_text()
+- input_slider()
+- **input_checkbox()**
+- input_checkboxgroup()
+- input_radiobuttons()
+- add_tooltip()
+
+## input_checkbox()
+
+```{r checkbox, eval=FALSE}
+economics %>%
+  ggvis(x = ~date, y = ~unemploy) %>%
+  layer_points() %>%
+  ### <b>
+  layer_lines(stroke := input_checkbox(
+    label = "red instead of blue", 
+    map = function(val) if(val) "red" else "blue"))
+  ### </b>
+```
+
+## input_checkbox()
+
+```{r checkbox_fig, echo=FALSE}
+economics %>%
+  ggvis(x = ~date, y = ~unemploy) %>%
+  layer_points() %>%
+  layer_lines(stroke := input_checkbox(
+    label = "red instead of blue", 
+    map = function(val) if(val) "red" else "blue"))
+```
+
+## ggvis - Funciones para interactividad
+
+- input_select()
+- input_numeric()
+- input_text()
+- input_slider()
+- input_checkbox()
+- **input_checkboxgroup()**
+- input_radiobuttons()
+- add_tooltip()
+
+## input_checkboxgroup()
+
+```{r checkboxgroup, eval = F}
+cocaine %>% 
+  ggvis(~potency, ~price) %>%
+  ### <b>
+  filter(state %in% 
+           eval(input_checkboxgroup(c("Iowa" = "IA",
+                                    "Minnesota" = "MN",
+                                    "Wisconsin" = "WI"),
+                                    label = "Select states",
+                                    selected = "WI"))) %>% 
+  layer_points(fill = ~state, size := 50, opacity := 0.5) 
+  ### </b>
+```
+
+## input_checkboxgroup() {.smaller}
+
+```{r checkboxgroup_fig, echo = F}
+cocaine %>% 
+  ggvis(~potency, ~price) %>%
+  filter(state %in% 
+           eval(input_checkboxgroup(c("Iowa" = "IA", 
+                                      "Minnesota" = "MN", 
+                                      "Wisconsin" = "WI"),
+                                    label = "Select states",
+                                    selected = "WI"))) %>% 
+  layer_points(fill = ~state, size := 50, opacity := 0.5) 
+```
+
+## ggvis - Funciones para interactividad
+
+- input_select()
+- input_numeric()
+- input_text()
+- input_slider()
+- input_checkbox()
+- input_checkboxgroup()
+- **input_radiobuttons()**
+- add_tooltip()
+
+## input_radiobuttons()
+
+```{r radio, eval = F}
+economics %>%
+  ggvis(x = ~date, 
+        y = ~unemploy) %>%
+  layer_points() %>%
+  ### <b>
+  layer_model_predictions(model = input_radiobuttons(
+    choices = c("Linear" = "lm", "LOESS" = "loess"),
+    selected = "loess",
+    label = "Model type"))
+  ### </b>
+```
+
+## input_radiobuttons()
+
+```{r radio_fig, echo = F, message = F}
+economics %>%
+  ggvis(x = ~date, 
+        y = ~unemploy) %>%
+  layer_points() %>%
+  ### <b>
+  layer_model_predictions(model = input_radiobuttons(
+    choices = c("Linear" = "lm", "LOESS" = "loess"),
+    selected = "loess",
+    label = "Model type"))
+  ### </b>
+```
+
+## ggvis - Funciones para interactividad
+
+- input_select()
+- input_numeric()
+- input_text()
+- input_slider()
+- input_checkbox()
+- input_checkboxgroup()
+- input_radiobuttons()
+- **add_tooltip()**
+
+## add_tooltip()
+
+```{r tooltip, eval = F}
+economics %>%
+  ggvis(x = ~date, y = ~unemploy) %>%
+  layer_points() %>%
+  ### <b>
+  add_tooltip(function(data){paste0(
+    "Number of unemployed: ", data$unemploy)})
+  ### </b>
+```
+
+## add_tooltip() {.smaller}
+
+```{r tooltip_fig, echo = F}
+economics %>%
+  ggvis(x = ~date, y = ~unemploy) %>%
+  layer_points() %>%
+  ### <b>
+  add_tooltip(function(data){paste0(
+    "Number of unemployed: ", data$unemploy)})
+  ### </b>
+```
+
+## Añadiendo click al texto
+
+```{r tooltip_click, eval = F}
+economics %>%
+  ggvis(x = ~date, y = ~unemploy) %>%
+  layer_points() %>%
+ 
+  add_tooltip(function(data){paste0(
+  ### <b>
+    "Number of unemployed: ", data$unemploy)}, on = "click")
+  ### </b>
+```
+
+## Añadiendo click al texto {.smaller}
+
+```{r tooltip_click_fig, echo = F}
+economics %>%
+  ggvis(x = ~date, y = ~unemploy) %>%
+  layer_points() %>%
+ 
+  add_tooltip(function(data){paste0(
+  ### <b>
+    "Number of unemployed: ", data$unemploy)}, on = "click")
+  ### </b>
+```
+
+## Variables de datos
+
+```{r tooltip_date_wrong, eval = F}
+  economics %>%
+  ggvis(x = ~date, y = ~unemploy) %>%
+  layer_points() %>%
+  add_tooltip(function(data){paste0(
+    ### <b>
+    "Date: ", data$date, "<br>",
+     ### </b>
+    "Number of unemployed: ", data$unemploy)})
+```
+
+```{r class_date}
+class(economics$date)
+```
+
+## Variables de datos {.smaller}
+
+```{r tooltip_date_wrong_fig, echo = F}
+  economics %>%
+  ggvis(x = ~date, y = ~unemploy) %>%
+  layer_points() %>%
+  add_tooltip(function(data){paste0(
+    "Date: ", data$date, "<br>",
+    "Number of unemployed: ", data$unemploy)})
+```
+
+## Variables de datos
+
+```{r tooltip_date, eval = F}
+  economics %>%
+  ### <b>
+  mutate(date2 = as.character(date)) %>%
+  ### </b>
+  ggvis(x = ~date, y = ~unemploy) %>%
+  layer_points() %>%
+  ### <b>
+  layer_points(fill = ~date2, opacity = 0) %>%
+  hide_legend("fill") %>%
+  add_tooltip(function(data){paste0(
+    "Date: ", data$date2, "<br>",
+    "Number of unemployed: ", data$unemploy)})
+  ### </b>
+```
+
+## Variables de datos {.smaller}
+
+```{r tooltip_date_fig, echo = F}
+  economics %>%
+  ### <b>
+  mutate(date2 = as.character(date)) %>%
+  ### </b>
+  ggvis(x = ~date, y = ~unemploy) %>%
+  layer_points() %>%
+  ### <b>
+  layer_points(fill = ~date2, opacity = 0) %>%
+  hide_legend("fill") %>%
+  add_tooltip(function(data){paste0(
+    "Date: ", data$date2, "<br>",
+    "Number of unemployed: ", data$unemploy)})
+  ### </b>
+```
+
+## Resources
+
+- http://ggvis.rstudio.com/
+- https://shiny.rstudio.com/
+- https://mastering-shiny.org/
+- https://www.datacamp.com/courses/building-web-applications-in-r-with-shiny
+- https://github.com/rstudio/cheatsheets/raw/master/shiny.pdf

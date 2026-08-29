@@ -1,0 +1,207 @@
+---
+title: "Fundamentals of Computing and Data Display"
+author: "Carlos Cristiano <br> <font size=\"2\">Thanks to Carlos Cristiano (IAB)!</font>"
+subtitle: Interactive Graphs
+runtime: shiny
+output:
+  html_document:
+    df_print: paged
+---
+
+## Setup
+
+```{r warning = FALSE, message = FALSE}
+library(tidyverse)
+library(ggvis)
+library(shiny)
+library(gapminder)
+```
+
+## Data
+
+En este cuaderno utilizamos el conjunto de datos de Gapminder. La idea general es construir una versión ligera del gráfico interactivo de PIB frente a esperanza de vida con ggvis().
+
+https://www.gapminder.org/tools
+
+Antes de comenzar a crear gráficos, observamos los datos.
+
+```{r}
+head(gapminder)
+summary(gapminder)
+
+?gapminder
+```
+
+## Tarea 1: Gráfico básico
+
+Crearemos nuestro gráfico paso a paso, comenzando con un gráfico de dispersión estático que mapea el PIB per cápita en el eje x y la esperanza de vida en el eje y. Asignamos la variable continent al color de relleno y ajustamos el tamaño proporcional a pop.
+
+```{r}
+gapminder %>%
+  filter(year == 2007) %>%
+  ggvis(x = ~gdpPercap,
+        y = ~lifeExp,
+        fill = ~continent,
+        size := ~pop/250000,
+        opacity := 0.5) %>%
+  layer_points(stroke := "white")
+```
+
+## Tarea 2: Añadiendo la opción de hover
+
+Ahora tomamos nuestro gráfico estático de la tarea 1 y añadimos una opción de hover (`add_tooltip()`).
+
+```{r}
+gapminder %>%
+  filter(year == 2007) %>%
+  ggvis(x = ~gdpPercap,
+        y = ~lifeExp,
+        fill = ~continent,
+        size := ~pop/250000,
+        opacity := 0.5) %>%
+  layer_points(stroke := "white") %>%
+  add_tooltip(function(data){paste0(
+    "lifeExp: ", round(data$lifeExp), "<br>",
+    "gdpPercap: ", round(data$gdpPercap)) })
+```
+
+## Tarea 3: Extendiendo la opción de hover
+
+Ahora añadimos el país a la función `addtooltip()`. Esto requiere agregar un `layer_points()` adicional que permita acceder a la variable `country`.
+
+```{r}
+gapminder %>%
+  filter(year == 2007) %>%
+  ggvis(x = ~gdpPercap,
+        y = ~lifeExp,
+        fill = ~continent,
+        size := ~pop/250000,
+        opacity := 0.5) %>%
+  layer_points(stroke := "white") %>%
+  layer_points(fill := ~country, 
+               opacity = 0) %>%
+  add_tooltip(function(data){paste0(
+    "country: ", data$country, "<br>",
+    "lifeExp: ", round(data$lifeExp), "<br>",
+    "gdpPercap: ", round(data$gdpPercap)) })
+```
+
+## Tarea 4: Elegir un continente
+
+Nuestro gráfico básico solo utiliza datos de 2007. Aún así, el gráfico parece saturado y sería útil elegir qué continentes se muestran. Podemos resolver esto usando la función `filter()` de `dplyr` y `input_checkboxgroup()`. 
+
+```{r}
+gapminder %>%
+  filter(year == 2007) %>%
+  ggvis(x = ~gdpPercap,
+        y = ~lifeExp,
+        fill = ~continent,
+        size := ~pop/250000,
+        opacity := 0.5) %>%
+  filter(continent %in% 
+           eval(input_checkboxgroup(
+             c("Americas", "Africa", "Asia", "Europe", "Oceania"), 
+             selected = c("Americas", "Africa", "Asia", "Europe", "Oceania"))))
+```
+
+## Tarea 5: Añadiendo un control deslizante para los años
+
+En nuestros gráficos anteriores solo usamos datos de 2007. Aquí añadimos un control deslizante con la función `input_slider()` para seleccionar entre diferentes años.
+
+```{r}
+gapminder %>%
+  ggvis(x = ~gdpPercap,
+        y = ~lifeExp,
+        fill = ~continent,
+        size := ~pop/250000,
+        opacity := 0.5) %>%
+  filter(year == eval(input_slider(min = 1952, max = 2007, value = 1952, step = 5, animate = T, sep = ""))) %>%
+   layer_points(stroke := "white")
+```
+
+## Tarea 6: Añadiendo ejes fijos
+
+La siguiente tarea es fijar las escalas para que podamos observar cambios a lo largo de los años. Primero, definimos un punto mínimo y máximo invisible con `layer_points()`. Luego, utilizamos la función `add_axis()` para elegir niveles razonables para los ejes.
+
+```{r}
+gapminder %>%
+  ggvis(x= ~gdpPercap,
+        y= ~lifeExp,
+        fill= ~continent,
+        size:=~pop/250000,
+        opacity:=0.5) %>%
+  filter(year == eval(input_slider(min = 1952, max = 2007, value = 1952, step = 5, animate = T, sep = ""))) %>%
+  layer_points(stroke := "white") %>%
+  layer_points(x = min(gapminder$gdpPercap), y = min(gapminder$lifeExp), opacity = 0) %>%
+  layer_points(x = max(gapminder$gdpPercap), y = max(90), opacity = 0) %>%
+  add_axis("y", values = seq(30 , 90, by = 10)) %>%
+  add_axis("x", values = c(25000, 50000, 75000, 100000))
+```
+
+## Tarea 7: Ejes deslizantes (zoom)
+
+En la próxima tarea, tomamos nuestros ejes fijos y los hacemos interactivos nuevamente añadiendo deslizadores.
+
+```{r}
+y_axis <- input_slider(min = 30, max = 90, value = c(30, 90))
+x_axis <- input_slider(min = 0, max = 100000, value = c(1000, 100000), step = 1000)
+
+gapminder %>%
+  filter(year == 2007) %>%
+  ggvis(x = ~gdpPercap,
+        y = ~lifeExp,
+        fill = ~continent,
+        size := ~pop/250000,
+        opacity := 0.5) %>%
+  layer_points(stroke := "white") %>%
+  scale_numeric("y", domain = y_axis, clamp = T) %>%
+  scale_numeric("x", domain = x_axis, clamp = T)
+```
+
+## Tarea 8: Tus propias ideas
+
+En este bloque puedes añadir tus propias ideas. Intenta añadir otro componente interactivo al gráfico.
+
+```{r}
+gapminder %>%
+  filter(year == 2007) %>%
+  ggvis(x = ~gdpPercap,
+        y = ~lifeExp,
+        fill = ~continent,
+        size := ~pop/250000,
+        opacity := 0.5) %>%
+  layer_points(stroke := "white") 
+```
+
+## Tarea 9: Juntándolo todo
+
+Finalmente, podemos combinar todas las piezas de arriba y crear nuestro gráfico interactivo final. (El visor puede ser demasiado pequeño para mostrar este gráfico. Ábrelo en el navegador.)
+
+```{r}
+y_axis <- input_slider(min = 30, max = 90, value = c(30, 90), label= "Range of Life Expectancy")
+x_axis <- input_slider(min = 0, max = 100000, value = c(1000, 100000), step = 1000, label = "Range GDP per Capita")
+
+gapminder %>%
+  ggvis(x = ~gdpPercap,
+        y = ~lifeExp,
+        fill = ~continent,
+        size := ~pop/250000,
+        opacity := 0.5) %>%
+  filter(continent %in% 
+           eval(input_checkboxgroup(
+             c("Americas", "Africa", "Asia", "Europe", "Oceania"), 
+             selected = c("Americas", "Africa", "Asia", "Europe", "Oceania"),
+             label = "Choose a Continent"))) %>%
+  filter(year %in% eval(input_slider(min = 1952, max = 2007, value = 1952, step = 5, animate = T, label = "Year (Press Play)", sep = ""))) %>%
+  layer_points(stroke := "white") %>%
+  layer_points(fill := ~country, 
+               opacity = 0) %>%
+  add_tooltip(function(data){paste0(
+    "country: ", data$country, "<br>",
+    "lifeExp: ", round(data$lifeExp), "<br>",
+    "gdpPercap: ", round(data$gdpPercap)) }) %>%
+  scale_numeric("y", domain = y_axis, clamp = T) %>%
+  scale_numeric("x", domain = x_axis, clamp = T) %>%
+  add_axis("x", title_offset = 40, title = "GDP per Capita in US-Dollar (inflation adjusted)", properties = axis_props(title = list(fontSize = 15))) %>%
+  add_axis("y", title_offset = 40, title = "Life Expectancy in years", properties = axis_props(title = list(fontSize = 15)))
+```

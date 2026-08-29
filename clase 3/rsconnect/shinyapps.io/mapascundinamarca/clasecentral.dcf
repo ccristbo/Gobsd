@@ -1,0 +1,13 @@
+name: clasecentral
+title: clasecentral
+username: mapascundinamarca
+account: mapascundinamarca
+server: shinyapps.io
+hostUrl: https://api.shinyapps.io/v1
+appId: 17740800
+bundleId: 12448686
+url: https://mapascundinamarca.shinyapps.io/clasecentral/
+version: 1
+asMultiple: FALSE
+asStatic: FALSE
+ignoredFiles: 11-ggvisClase3.Rmd|Clase3.pptx|Comp_13.Rmd|ggplot2.R|shiny.R|tarea3.R

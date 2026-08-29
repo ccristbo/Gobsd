@@ -1,0 +1,158 @@
+---
+title: "Fundamentos de Computacion y Visualizacion de Datos"
+author: "Curso"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    number_sections: true
+  pdf_document:
+    toc: true
+    number_sections: true
+---
+
+# Instrucciones
+
+1. Completa cada bloque marcado como Tarea.
+2. Cuando termines, genera el reporte en HTML o PDF con Knit.
+3. Si vas a exportar a PDF y no tienes LaTeX instalado, ejecuta en consola de R: `tinytex::install_tinytex()`.
+
+# Configuracion
+
+```{r setup, message=FALSE, warning=FALSE}
+if (!requireNamespace("jsonlite", quietly = TRUE)) install.packages("jsonlite", repos = "https://cloud.r-project.org")
+if (!requireNamespace("tidyverse", quietly = TRUE)) install.packages("tidyverse", repos = "https://cloud.r-project.org")
+if (!requireNamespace("lubridate", quietly = TRUE)) install.packages("lubridate", repos = "https://cloud.r-project.org")
+
+library(jsonlite)
+library(tidyverse)
+library(lubridate)
+```
+
+# Datos
+
+En este cuaderno usamos datos de crimenes de la Ciudad de Cincinnati entre enero y abril de 2020.
+
+Fuente: https://dev.socrata.com/foundry/data.cincinnati-oh.gov/k59e-2pvf
+
+```{r datos, message=FALSE, warning=FALSE}
+url_cincinnati <- paste0(
+  "https://data.cincinnati-oh.gov/resource/k59e-2pvf.json",
+  "?%24where=date_reported%20between%20%272020-01-01%27%20and%20%272020-04-15%27",
+  "&%24limit=50000"
+)
+
+cincinnati <- if (requireNamespace("RSocrata", quietly = TRUE)) {
+  RSocrata::read.socrata(url_cincinnati)
+} else {
+  message("RSocrata no disponible; usando jsonlite::fromJSON")
+  jsonlite::fromJSON(url_cincinnati, flatten = TRUE)
+}
+
+cincinnati$datetime <- as.POSIXct(
+  cincinnati$date_reported,
+  format = "%Y-%m-%dT%H:%M:%OS",
+  tz = "UTC"
+)
+cincinnati$date <- date(cincinnati$datetime)
+cincinnati$hourofday <- as.integer(substr(stringr::str_pad(cincinnati$hour_from, 4, pad = "0"), 1, 2))
+
+cincinnati <- cincinnati %>%
+  filter(!is.na(offense), !is.na(date), !is.na(hourofday), !is.na(dayofweek))
+
+cat("Filas:", nrow(cincinnati), " | Columnas:", ncol(cincinnati), "\n")
+head(cincinnati, 5)
+```
+
+# Descripcion general
+
+```{r resumen}
+names(cincinnati)
+summary(cincinnati[, c("offense", "dst", "dayofweek", "hourofday")])
+```
+
+# Tarea 1
+
+Crea un grafico de barras basico para offense y mejora legibilidad con ejes volteados.
+
+```{r tarea1}
+# Escribe tu solucion aqui
+# Ejemplo de inicio:
+# cincinnati %>%
+#   count(offense, sort = TRUE) %>%
+#   ggplot(aes(x = reorder(offense, n), y = n)) +
+#   geom_col() +
+#   coord_flip()
+```
+
+# Tarea 2
+
+Calcula el total de delitos por dst y offense. Luego crea boxplots por offense.
+
+```{r tarea2}
+# Escribe tu solucion aqui
+```
+
+# Tarea 3
+
+Grafica el total de delitos por hourofday con lineas separadas por dayofweek.
+
+```{r tarea3}
+# Escribe tu solucion aqui
+```
+
+# Tarea 4
+
+Enfocate en los dos tipos de crimen mas comunes y visualiza tendencias por hora y dia.
+
+```{r tarea4}
+# Escribe tu solucion aqui
+```
+
+# Tarea 5
+
+Crea un grafico por combinacion de offense (THEFT y CRIMINAL DAMAGING/ENDANGERING) y dayofweek. Agrega otra capa geom.
+
+```{r tarea5}
+# Escribe tu solucion aqui
+```
+
+# Tarea 6
+
+Construye un mapa de calor de total de crimenes por hourofday y dayofweek.
+
+```{r tarea6}
+# Escribe tu solucion aqui
+```
+
+# Tarea 7
+
+Amplia el mapa de calor agregando etiquetas con geom_text.
+
+```{r tarea7}
+# Escribe tu solucion aqui
+```
+
+# Tarea 8
+
+Crea dos mapas de calor separados para THEFT y CRIMINAL DAMAGING/ENDANGERING usando facetas.
+
+```{r tarea8}
+# Escribe tu solucion aqui
+```
+
+# Tarea 9
+
+Construye un grafico de tendencia temporal de crimenes para todo el periodo.
+
+```{r tarea9}
+# Escribe tu solucion aqui
+```
+
+# Entrega
+
+Exporta tu trabajo a uno de estos formatos:
+
+1. HTML: Knit to HTML
+2. PDF: Knit to PDF

@@ -1,0 +1,137 @@
+---
+title: "Fundamentos de computación y visualización de datos"
+subtitle: "Ejercicio"
+author: "Carlos Cristiano"
+output: html_notebook
+---
+
+## Configuración
+
+```{r}
+library(tidyverse)
+library(DBI)
+library(dbplyr)
+library(bigrquery)
+```
+
+## Conexión a la base de datos
+
+En este cuaderno usamos Google BigQuery, "el almacén de análisis gestionado por Google, de escala petabyte y bajo costo". Se pueden encontrar instrucciones sobre cómo conectarse a Google BigQuery aquí:
+
+https://github.com/r-dbi/bigrquery (ver 'Billing project')
+
+https://db.rstudio.com/databases/big-query/
+
+Después de ejecutar los pasos necesarios e inicializar un proyecto, pega tu ID de proyecto en el siguiente bloque.
+
+```{r}
+project <- "your-project-ID"
+```
+
+Primero, configura la conexión a la base de datos. Esta vez usamos la base de datos de crimen de Chicago, que es una versión de BigQuery de la API de crimen de Chicago que usamos en clases anteriores.
+
+```{r}
+con <- dbConnect(
+  bigrquery::bigquery(),
+  project = "bigquery-public-data",
+  dataset = "chicago_crime",
+  billing = project
+)
+con 
+```
+
+Muestra las tablas disponibles.
+
+```{r}
+dbListTables(con)
+```
+
+## SQL y dbplyr
+
+La información sobre la tabla `crime` se puede encontrar aquí:
+
+https://cloud.google.com/bigquery/public-data/chicago-crime-data
+
+Escribe una primera consulta que cuente el número de filas de la tabla `crime` en el año 2016. Los siguientes bloques de código esperan código SQL.
+
+```{sql connection= con}
+
+```
+
+A continuación, cuenta el número de arrestos agrupados por `primary_type` en 2016. Nota que es una tarea bastante similar a la anterior, con algunos ajustes sobre qué filas deben considerarse. Ordena los resultados, es decir, lista el número de arrestos en orden descendente.
+
+```{sql connection= con}
+
+```
+
+También podemos usar la `date` para agrupar. Cuenta el número de arrestos agrupados por hora del día en 2016. Puedes extraer esta información de `date` mediante `EXTRACT(HOUR FROM date)`. ¿Qué hora del día está asociada con más arrestos?
+
+```{sql connection= con}
+
+```
+
+Enfócate solo en `HOMICIDE` y cuenta el número de arrestos para este tipo de incidente, agrupados por año. Lista los resultados en orden descendente.
+
+```{sql connection= con}
+
+```
+
+Descubre qué distritos tienen los números más altos de arrestos en 2015 y 2016. Es decir, cuenta el número de arrestos en 2015 y 2016, agrupados por año y distrito. De nuevo, lista los resultados en orden descendente (dentro de cada año).
+
+```{sql connection= con}
+
+```
+
+Ahora, intenta calcular la diferencia entre el número de arrestos en 2016 y 2015 por distrito. Ordena los resultados de modo que el distrito con la mayor disminución en arrestos aparezca primero.
+
+```{sql connection= con}
+
+```
+
+Pasemos a escribir consultas desde R usando el paquete `DBI`. Crea un objeto de consulta que cuente el número de arrestos agrupados por `primary_type` del distrito 11 en el año 2016. Los resultados deben mostrarse en orden descendente.
+
+```{r}
+
+```
+
+Ejecuta la consulta.
+
+```{r}
+
+```
+
+Intenta escribir la misma consulta, pero ahora usando el paquete `dbplyr`. Para ello, primero debes mapear la tabla `crime` a un objeto tibble en R.
+
+```{r}
+
+```
+
+De nuevo, cuenta el número de arrestos agrupados por `primary_type` del distrito 11 en el año 2016, pero ahora usando la sintaxis de `dplyr`.
+
+```{r}
+
+```
+
+Cuenta el número de arrestos agrupados por `primary_type` y `year`, todavía solo para el distrito 11. Ordena el resultado por `year`.
+
+```{r}
+
+```
+
+Asigna los resultados de la consulta anterior a un objeto local de R.
+
+```{r}
+
+```
+
+Confirma que trajiste los datos al entorno local mostrando las primeras diez filas del conjunto de datos guardado.
+
+```{r}
+
+```
+
+Cierra la conexión.
+
+```{r}
+dbDisconnect(con)
+```
